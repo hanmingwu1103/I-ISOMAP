@@ -1,0 +1,20 @@
+So far i have almost finish the research paper "iISOMAP".
+I upload the latex file to you, and paste the latex code to you below.
+Now I would like you to write the R codes to implement iISOMAP and related methods to analyze the simuated benchmark data and real data.
+
+Please write R code in one file.
+For simualtion study, The code and the work flows should include:
+(1) simualte swiss roll, s-curve, fish bowl dataset.
+(2) the 3D plots for the simulated raw numerical data using rgl package
+(3) Aggregation Strategy Analysis: Euclidean Aggregation and Manifold-Based Aggregation 
+(4) the 3D plots for the Aggregated interval data using rgl package
+(5) implement iISOMAP based on these two Aggregation methods
+(6) perform IPCA (vertics PCA), IMDS (I-Scal) for comparison
+(7) calculate IRV and IQ_LCMC for different number of k and d, draw a scatterplot of these indices versus number of k or d
+(8) the embedding results (IPCA, IMDS, iISOMAP) in 2D
+
+For real data study:
+(1) conduct  Manifold-Based Aggregation for numerical data
+(2) perform IPCA, IMDS, iISOMAP 
+(3) the embedding results (IPCA, IMDS, iISOMAP) in 2D
+(4) calculate IRV and IQ_LCMC for different number of k and d, draw a scatterplot of these indices versus number of k or d

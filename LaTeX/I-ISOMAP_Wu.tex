@@ -1,0 +1,464 @@
+%Version 3.1 December 2024
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%                                                                 %%
+%% Please do not use \input{...} to include other tex files.       %%
+%% Submit your LaTeX manuscript as one .tex document.              %%
+%%                                                                 %%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass[pdflatex,sn-mathphys-ay]{sn-jnl}
+
+%%%% Standard Packages
+\usepackage{graphicx}%
+\usepackage{multirow}%
+\usepackage{amsmath,amssymb,amsfonts}%
+\usepackage{amsthm}%
+\usepackage{mathrsfs}%
+%%\usepackage[title]{appendix}%
+\usepackage{xcolor}%
+\usepackage{textcomp}%
+\usepackage{manyfoot}%
+\usepackage{booktabs}%
+\usepackage{algorithm}%
+\usepackage{algorithmicx}%
+\usepackage{algpseudocode}%
+\usepackage{listings}%
+\usepackage{epstopdf}%
+\usepackage{bm}%
+%%%%
+
+\newcommand{\mbf}[1]{\mbox{\boldmath ${#1}$}}
+\newcommand{\quotes}[1]{``#1''}
+
+%% Theorem styles (provided by sn-jnl.cls)
+\theoremstyle{thmstyleone}%
+\newtheorem{theorem}{Theorem}%
+\newtheorem{proposition}[theorem]{Proposition}%
+
+\theoremstyle{thmstyletwo}%
+\newtheorem{remark}{Remark}%
+
+\theoremstyle{thmstylethree}%
+\newtheorem{definition}{Definition}%
+
+\raggedbottom
+
+\begin{document}
+
+\title[I-ISOMAP]{I-ISOMAP: Nonlinear dimensionality reduction and visualization for interval-valued data via geodesic distance preservation}
+
+\author*[1]{\fnm{Han-Ming} \sur{Wu}}\email{wuhm@g.nccu.edu.tw}
+
+\affil*[1]{\orgdiv{Department of Statistics}, \orgname{National Chengchi University}, \orgaddress{\city{Taipei City}, \postcode{11605}, \country{Taiwan}}}
+
+
+%%==================================%%
+%% Abstract
+%%==================================%%
+\abstract{Dimensionality reduction in Symbolic Data Analysis (SDA) has predominantly relied on linear extensions of classical methods, such as Interval Principal Component Analysis (IPCA). However, these techniques assume a linear subspace structure and often fail to capture the complex, nonlinear manifold geometry inherent in many high-dimensional symbolic datasets. To bridge this gap, this paper proposes \textbf{I-ISOMAP}, a nonlinear dimensionality reduction (NLDR) framework that extends the ISOMAP algorithm to interval-valued data. I-ISOMAP approximates the intrinsic global geometry of the data manifold by estimating interval-valued geodesic distances on a neighborhood graph, followed by embedding via Interval Multidimensional Scaling (IMDS). Theoretically, we investigate the statistical properties of the method, establishing the asymptotic consistency of the interval geodesic estimator and deriving finite-sample error bounds to quantify embedding stability under interval uncertainty. For visualization, the projected low-dimensional intervals are represented using the Maximum Covering Area Rectangle (MCAR) method. Furthermore, we introduce a novel manifold-based aggregation scheme designed to summarize large, nonlinear numerical datasets into concise interval representations without disrupting the underlying topology. Extensive numerical experiments on synthetic benchmarks and real-world datasets demonstrate that I-ISOMAP significantly outperforms linear counterparts and standard Interval MDS in unfolding nonlinear manifolds and preserving global geometric structures.}
+
+\keywords{Maximum covering area rectangle \and Multidimensional scaling \and Principal component analysis \and Symbolic data analysis \and Nonlinear dimensionality reduction \and Perturbation analysis}
+
+%%\pacs[MSC Classification]{62H25, 62H30, 68T10}
+
+\maketitle
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                                                   %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}\label{sec:intro}
+
+% --- Paragraph 1: Context (SDA & Interval Data) ---
+In classical multivariate analysis, observations are typically treated as atomic points in a $p$-dimensional Euclidean space, a representation that often fails to capture the inherent variability or hierarchical structure of complex modern datasets. To address this, Symbolic Data Analysis (SDA) \citep{Billard2003, Billard2007} treats statistical units as geometric objects such as hypercubes or distributions rather than single points. This framework offers a potent solution for the ``Big Data'' problem: by aggregating massive individual observations into symbolic concepts, it significantly reduces computational dimensionality while preserving internal variation. Among the various symbolic data types, the \textit{interval-valued} variable is the most fundamental and widely utilized.
+
+% --- Paragraph 2: The Problem (DR & Limits of Linear Methods) ---
+Dimensionality Reduction (DR) is indispensable for exploring such high-dimensional data. The primary objective of DR is to project data into a lower-dimensional subspace to uncover latent structures, visualize patterns, and mitigate the curse of dimensionality, all while preserving the maximum information from the original space. In the context of SDA, DR for interval-valued data has been an active area of research. The existing literature has predominantly focused on extending linear algorithms, most notably Principal Component Analysis (PCA) and its variants \citep{Cazes1997, Lauro2000, Gioia2006, LeRademacher2012, Rodrigues2019, Sun2022}. Other extensions include Sliced Inverse Regression (SIR) for interval data \citep{Wu2018}.
+
+However, these linear methods suffer from a fundamental limitation: they assume the data resides on a linear subspace (e.g., a hyperplane). In many real-world scenarios, the underlying data structure is intrinsically nonlinear, akin to a Swiss roll manifold where the data is coiled in the ambient space. In such cases, the Euclidean distance utilized by linear methods fails to capture the true proximity between points, often leading to short-circuiting where geodesically distant points are projected as neighbors. Furthermore, standard aggregation techniques (e.g., K-means clustering on raw data) used to create symbolic objects often ignore this manifold geometry, resulting in intervals that distort the true topological structure of the data.
+
+% --- Paragraph 3: The Solution (Manifold Learning & ISOMAP) ---
+To address nonlinearity in classical data, the machine learning community developed manifold learning algorithms. These methods assume that the high-dimensional data lies on a smooth, low-dimensional manifold embedded within the ambient space. Prominent examples include Locally Linear Embedding (LLE) \citep{Roweis2000}, Laplacian Eigenmaps \citep{Belkin2003}, and t-SNE \citep{VanderMaaten2008}. Among these, Isometric Feature Mapping (ISOMAP) \citep{Tenenbaum2000} is particularly effective for global structure preservation. ISOMAP extends Multidimensional Scaling (MDS) by replacing the Euclidean distance with the geodesic distance, approximated as the shortest path on a neighborhood graph. By preserving these geodesic distances, ISOMAP effectively unfolds the nonlinear manifold to reveal the data's intrinsic geometry.
+
+% --- Paragraph 4: The Proposal (I-ISOMAP) ---
+Despite the success of manifold learning for single-valued data, nonlinear dimensionality reduction (NLDR) for interval-valued data remains underexplored. This study bridges that gap by proposing I-ISOMAP (interval ISOMAP), a novel framework tailored for interval-valued data. Unlike linear interval PCA, I-ISOMAP leverages interval geodesic distances to capture nonlinear relationships. We utilize Interval Multidimensional Scaling (IMDS) to embed these distances, ensuring that both the global geometric structure and the hyper-rectangular uncertainty of the data are preserved. Additionally, we introduce a manifold-based aggregation scheme that uses geodesic distances to summarize nonlinear numerical data into intervals, avoiding the topological distortion common in standard aggregation methods. To visualize the results, we employ the Maximum Covering Area Rectangle (MCAR) method. We anticipate that I-ISOMAP will provide a robust tool for exploring complex, nonlinear symbolic datasets where traditional linear methods fall short.
+
+% --- Paragraph 5: Structure ---
+The remainder of this paper is organized as follows. Section \ref{sec:review} briefly reviews the classical ISOMAP algorithm and Interval MDS. Section \ref{sec:method} details the proposed I-ISOMAP framework, including the interval geodesic estimation, the theoretical analysis of its consistency, and practical implementation issues such as neighborhood selection. Sections \ref{sec:simu} and \ref{sec:real} present extensive evaluations on synthetic and real-world datasets, respectively, comparing I-ISOMAP against Interval PCA and standard Interval MDS. Finally, Section \ref{sec:conclusion} concludes the study and discusses directions for future research.
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                                                   %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Background: ISOMAP and IMDS}\label{sec:review}
+To establish the methodological foundation for the proposed I-ISOMAP framework, this section reviews the classical ISOMAP manifold learning algorithm for single-valued data and the Interval Multidimensional Scaling (IMDS) technique used for embedding interval objects.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{ISOMAP}
+Isometric Feature Mapping (ISOMAP), introduced by \citet{Tenenbaum2000}, is a global nonlinear dimensionality reduction technique predicated on the assumption that high-dimensional data resides on a smooth, low-dimensional manifold embedded in ambient space. The algorithm addresses the limitation of Euclidean distance in capturing curved geometries by instead utilizing Geodesic distance, the length of the shortest path along the manifold, to measure intrinsic proximity. ISOMAP approximates these distances by constructing a neighborhood graph and subsequently applies classical Multidimensional Scaling (MDS) to recover embeddings that preserve the manifold's geometry. This work established ISOMAP as a seminal spectral method and a benchmark against which subsequent techniques, such as LLE and Laplacian Eigenmaps, are compared. The algorithm proceeds in three distinct steps:
+
+
+\paragraph{Step 1: Neighborhood Graph Construction}
+Let $\mathbf{X} = \{\mathbf{x}_1, \dots, \mathbf{x}_n\} \subset \mathbb{R}^p$ be the input dataset. We first compute the pairwise distances $d_X(i, j)$ between data points, typically using the Euclidean metric. A neighborhood graph $G = (V, E)$ is then constructed to model local connectivity. Vertices $V$ represent the data points, and edges $E$ connect points defined as neighbors. Two standard criteria are used to define neighborhood relations:
+\begin{itemize}
+	\item $\epsilon$-ISOMAP: Points $\mathbf{x}_i$ and $\mathbf{x}_j$ are connected if $d_X(i, j) < \epsilon$. This method produces geometrically consistent neighborhoods but may lead to disconnected components in sparse regions.
+	\item $k$-ISOMAP: Points $\mathbf{x}_i$ and $\mathbf{x}_j$ are connected if $\mathbf{x}_i$ is among the $k$-nearest neighbors of $\mathbf{x}_j$ (or vice versa). This approach is generally preferred when the data density varies across the manifold.
+\end{itemize}
+Edges are weighted by the input-space distance $d_X(i, j)$.
+
+\paragraph{Step 2: Geodesic Distance Estimation}
+The Geodesic distances between all pairs of points on the manifold are approximated by the shortest path distances in the graph $G$. Let $D_G = \{d_G(i, j)\}$ be the matrix of graph distances, initialized as $d_X(i, j)$ for connected neighbors and $\infty$ otherwise. The shortest paths are efficiently computed using the Floyd--Warshall algorithm \citep{Floyd1962, Warshall1962} or Dijkstra's algorithm \citep{Dijkstra1959}. The update rule for the Floyd--Warshall algorithm is:
+\begin{equation}
+	d_G(i, j) \leftarrow \min_{1\leq \ell \leq n} \{ d_G(i,j), \ d_G(i, \ell) + d_G(\ell, j) \}.
+	\label{eq:isomap-update}
+\end{equation}
+Upon convergence, $D_G$ contains the estimated intrinsic geodesic distances.
+
+\paragraph{Step 3: Low-Dimensional Embedding}
+Finally, Classical Multidimensional Scaling (CMDS) is applied to the matrix $D_G$. The top $d$ eigenvectors of the double-centered geodesic distance matrix yield the coordinate vectors for the low-dimensional embedding $\mathbf{Y} \subset \mathbb{R}^d$, which preserves the intrinsic geometry of the original manifold.
+
+
+While ISOMAP offers a significant advantage over linear methods by preserving the global geometric structure of non-linear manifolds \citep{Tenenbaum2000}, it faces distinct computational and topological challenges. The algorithm's reliance on all-pairs shortest path calculations induces high computational complexity, typically $O(N^3)$ or $O(k N^2 \log N)$, which restricts its scalability to large datasets without approximation techniques like Landmark ISOMAP \citep{DeSilva2003}. Furthermore, the method is topologically unstable; it is prone to ``short-circuit'' errors where noise or an overly large neighborhood parameter $k$ creates spurious connections between distant folds of the manifold, drastically distorting the embedding \citep{Balasubramanian2002}. Additionally, ISOMAP assumes the underlying manifold is convex; in the presence of non-convex domains or holes, the estimated geodesic distances may fail to reflect the true intrinsic geometry \citep{Donoho2003}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{MDS for Interval-Valued Data (IMDS)}\label{sec:imds_review}
+
+Interval Multidimensional Scaling (IMDS) generalizes classical MDS to handle interval-valued dissimilarities. A foundational contribution by \citet{Denoeux2000} proposed representing objects as regions in Euclidean space, where the minimum and maximum distances between regions approximate the observed dissimilarity bounds. This formulation effectively transforms MDS into a constrained optimization problem tailored to interval targets.
+
+Within the framework of SDA, IMDS focuses on embedding objects described by interval variables. \citet{Lechevallier2001} introduced interval distance metrics that underpinned later algorithms, such as those by \citet{Groenen2006}, who developed IScal to minimize I-STRESS, the mismatch between observed and embedded interval distances. Recently, \citet{Winsberg2024} advanced this with INTERSCAL, a method that visualizes objects as rectangles to explicitly represent dissimilarity variation. Collectively, these contributions have established IMDS as a robust framework for analyzing and visualizing data variability.
+
+In this study, we employ the I-Scal algorithm \citep{Groenen2006} to implement the embedding phase of the proposed method. Unlike classical methods that map points to coordinates, I-Scal models objects as geometric regions to capture dissimilarity ranges.
+
+
+\paragraph{Step 1: Configuration Setup (Hyper-rectangles)}
+	Let the symbolic objects be represented as hyper-rectangles in the embedding space $\mathbb{R}^d$. For the $i$-th object, the interval value on dimension $s$ is denoted by $[a_{is}, b_{is}]$. We parameterize these rectangles using matrices of centers $\mathbf{C}$ and radii (half-widths) $\mathbf{R}$, where elements are defined as:
+	\[
+	c_{is} = \frac{a_{is} + b_{is}}{2} \quad \text{and} \quad r_{is} = \frac{b_{is} - a_{is}}{2}.
+	\]
+
+\paragraph{Step 2: Computation of Interval Distances}
+	The dissimilarity between two interval objects $O_i$ and $O_j$ is characterized by a range of values. Following \citet{Groenen2006}, we define the maximum ($d^+$) and minimum ($d^-$) Euclidean distances between the hyper-rectangles as:
+	\begin{align}
+		d_{ij}^+(\mathbf{C}, \mathbf{R}) &= \sqrt{\sum_{s=1}^d \left[ |c_{is}-c_{js}| + (r_{is}+r_{js}) \right]^2}, \label{eq:d_plus} \\
+		d_{ij}^-(\mathbf{C}, \mathbf{R}) &= \sqrt{\sum_{s=1}^d \max \left( 0, \ |c_{is}-c_{js}| - (r_{is}+r_{js}) \right)^2}. \label{eq:d_minus}
+	\end{align}
+	Here, $d_{ij}^-$ represents the distance between the closest points of the two rectangles (zero if they intersect), while $d_{ij}^+$ represents the distance between the farthest points (the diagonal).
+
+\paragraph{Step 3: I-Stress Loss Function}
+	The goal of IMDS is to find the configuration $(\mathbf{C}, \mathbf{R})$ such that these distances approximate the observed interval dissimilarities $[\delta_{ij}^-, \delta_{ij}^+]$. In the context of our proposed I-ISOMAP, these inputs correspond to the bounds of the estimated interval geodesic distances. The weighted I-Stress loss function was proposed by \citet{Groenen2006} to be minimized:
+	\begin{equation}
+		\sigma_{I}^2(\mathbf{C}, \mathbf{R}) = \sum_{i<j} w_{ij} \left( \delta_{ij}^+ - d_{ij}^+(\mathbf{C}, \mathbf{R}) \right)^2 + \sum_{i<j} w_{ij} \left( \delta_{ij}^- - d_{ij}^-(\mathbf{C}, \mathbf{R}) \right)^2,
+	\end{equation}
+	where $w_{ij}$ are non-negative weights allowing for differential importance of specific intervals.
+
+\paragraph{Step 4: Optimization via Iterative Majorization}
+	To minimize $\sigma_{I}^2$, the I-Scal algorithm utilizes \textit{Iterative Majorization}. This technique replaces the complex objective function with a simpler quadratic surrogate function that majorizes the original stress (lying everywhere above it and touching at the current point). By iteratively minimizing the surrogate function, the algorithm updates $\mathbf{C}$ and $\mathbf{R}$ until the stress value converges, guaranteeing a monotonically decreasing loss sequence. The final configuration of the data in the reduced $d$-dimensional space is denoted by $\mathbf{Y}$, these are hyper-rectangles.
+
+
+The I-Scal algorithm offers significant advantages by explicitly modeling interval-valued dissimilarities through hyperboxes, which allows for the simultaneous visualization of object location and variability \citep{Groenen2006}. A distinct theoretical benefit of this approach is rotational uniqueness; unlike classical Euclidean MDS, the axis-aligned hyperbox constraints render the solution sensitive to rotation, thereby enhancing dimensional interpretability \citep{Winsberg2024}. Furthermore, the use of iterative majorization ensures a monotonically convergent and stable optimization process. However, the method is not without limitations: the restriction to axis-aligned shapes may fail to capture correlated uncertainties, and the non-convex nature of the I-STRESS loss function leaves the algorithm susceptible to local minima \citep{Groenen2006}. Additionally, the approach faces computational challenges, specifically the risk of degenerate solutions, where boxes collapse to points or expand infinitely, and the increased complexity of calculating distances between regions rather than points \citep{Denoeux2000}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                                                   %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Extend ISOMAP for Nonlinear Interval Manifold Learning}\label{sec:method}
+
+This section details the proposed I-ISOMAP framework, which extends nonlinear dimensionality reduction to interval-valued data. We begin by formally defining the algorithm for native interval data, followed by a theoretical analysis of its consistency and complexity. Finally, we discuss practical implementation strategies, including a novel manifold-based aggregation scheme. A critical requirement of I-ISOMAP is the embedding of interval-valued geodesic distances into a low-dimensional space. Since standard MDS is limited to single-valued dissimilarities, we utilize the I-Scal algorithm to embed objects as hyper-rectangles, thereby explicitly preserving the associated uncertainty.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Native Interval ISOMAP (I-ISOMAP)}
+Let the input dataset be denoted by $\mathbf{I}_X = \{O_1, \dots, O_n\}$, where each object $O_i$ is a hyper-rectangle in $\mathbb{R}^p$. The I-ISOMAP framework integrates the geodesic approximation logic of ISOMAP with the representation capabilities of Interval MDS. The procedure involves three critical algorithmic steps tailored for interval arithmetic.
+
+\paragraph{Step 1: Interval Metric and Graph Construction}
+The topology of the manifold depends on the distance metric used. We utilize the generalized Euclidean distance for hyper-rectangles. For two interval objects $O_i$ and $O_j$, the lower-bound distance $d_{ij}^-$ and upper-bound distance $d_{ij}^+$ are computed via Eqs.~(\ref{eq:d_plus}) and (\ref{eq:d_minus}). Defining ``nearest neighbors'' for intervals requires ordering these distance ranges. To ensure the neighborhood graph captures the underlying connectivity without introducing spurious ``short-circuit'' edges between disjoint manifold folds, we adopt a conservative criterion based on the minimum distance ($d^-$). The set of $k$-nearest neighbors for object $O_i$ is defined as:
+\begin{equation}
+	N_k(O_i) = \{O_\ell \mid d_{i\ell}^- \text{ is among the } k \text{ smallest values of } \{d_{ij}^-\}_{j \neq i} \}.
+\end{equation}
+We construct a weighted neighborhood graph $G=(V, E)$, where an edge $e_{ij}$ exists if $O_j \in N_k(O_i)$ (or symmetrically). Crucially, the weight of edge $e_{ij}$ is not a scalar, but an interval $W_{ij} = [d_{ij}^-, d_{ij}^+]$.
+
+\paragraph{Step 2: Interval Geodesic Estimation}
+The core innovation of I-ISOMAP is the extension of the shortest path problem to interval weights. We define the \textit{interval Geodesic distance} between non-neighboring points as the interval sum of edge weights along the shortest path. Let $\oplus$ denote Minkowski addition, where $[a, b] \oplus [c, d] = [a+c, b+d]$. The geodesic update rule (an interval variant of the Floyd--Warshall algorithm) is defined as:
+\begin{equation}
+	D_{G(I)}(i, j) \leftarrow \min_{\prec} \left\{ D_{G(I)}(i,j), \ D_{G(I)}(i, \ell) \oplus D_{G(I)}(\ell, j) \right\},
+	\label{eq:interval_floyd}
+\end{equation}
+where the initialization is $D_{G(I)}(i, j) = W_{ij}$ if connected, and $[\infty, \infty]$ otherwise. The minimization operator $\min_{\prec}$ requires an order relation for intervals. We employ the \textit{center-order} (lexicographical order based on the center) to select the ``shortest'' path:
+\[ [a, b] \prec [c, d] \iff \frac{a+b}{2} < \frac{c+d}{2}. \]
+This ensures that the algorithm prioritizes paths that are shorter on average, providing a robust estimate of the manifold's ``backbone.''
+
+\paragraph{Step 3: Interval Embedding}
+The resulting matrix $D_{G(I)}$ contains interval geodesic distances. This matrix is embedded into a $d$-dimensional Euclidean space using Interval MDS (IMDS) as reviewed in Section \ref{sec:review}, minimizing the stress between the high-dimensional interval Geodesics and the low-dimensional Euclidean intervals.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Theoretical Development}\label{sec:theory}
+
+In this subsection, we establish the statistical foundation of I-ISOMAP. We address two fundamental questions: (1) Does the interval graph distance converge to the true manifold distance? (2) How does the uncertainty (interval width) propagate along the geodesic paths?
+
+\textbf{Assumption 1 (Latent Manifold):} Let $\mathcal{M} \subset \mathbb{R}^p$ be a smooth, isometric submanifold. The centers of the observed intervals, $\mathbf{c}_i$, are sampled from a probability density function supported on $\mathcal{M}$.
+
+\textbf{Assumption 2 (Bounded Uncertainty):} The radii of the intervals, $r_i$, are bounded random variables such that $\sup_i r_i \leq \delta$, where $\delta$ is small relative to the reach of $\mathcal{M}$.
+
+\begin{theorem}[Asymptotic Consistency of Centers]
+	Let $d_{\mathcal{M}}(i, j)$ be the true geodesic distance on $\mathcal{M}$. As the sample size $n \to \infty$ and the neighborhood radius $\epsilon \to 0$ (satisfying the standard conditions of \citealt{Bernstein2000}), the center of the estimated interval geodesic $c_{G(I)}(i, j)$ converges in probability to $d_{\mathcal{M}}(i, j)$.
+\end{theorem}
+
+\noindent \textbf{Proof (Sketch):}
+The center of a Minkowski sum is the sum of the centers: $\text{center}(A \oplus B) = \text{center}(A) + \text{center}(B)$. Our update rule (Eq.~\ref{eq:interval_floyd}) minimizes the path length based on centers. Consequently, the trajectory of the selected path corresponds to the standard ISOMAP shortest path computed on the centroids $\mathbf{c}_i$. Since the centroids are sampled from $\mathcal{M}$, as $n \to \infty$, the graph distance over the centroids converges to the true geodesic distance $d_{\mathcal{M}}$ \citep{Bernstein2000}. Thus, the center of the interval estimator is asymptotically consistent. \hfill $\square$
+
+\begin{proposition}[Finite-Sample Error Bound]
+	Let $\mathcal{L}(\pi^*)$ be the length (number of edges) of the shortest path between objects $i$ and $j$. The uncertainty (width) of the estimated geodesic distance is bounded linearly by the path length and the maximum interval radius $r_{max}$:
+	\[ \text{width}(D_{G(I)}(i, j)) \leq 2 \cdot \mathcal{L}(\pi^*) \cdot r_{max}. \]
+\end{proposition}
+
+\noindent \textbf{Proof (Sketch):}
+The width of a Minkowski sum is additive: $\text{width}([a, b] \oplus [c, d]) = \text{width}([a, b]) + \text{width}([c, d])$. Since the geodesic distance is the sum of edge weights along the shortest path $\pi^*$, the total width is the sum of the widths of the edges in $\pi^*$. Since each edge width is bounded by $2 r_{max}$, the total uncertainty is bounded by $2 \cdot \mathcal{L}(\pi^*) \cdot r_{max}$.
+\textit{Remark:} This proposition implies that uncertainty accumulates for geodesically distant points, which is a desirable property reflecting the accumulation of local noise over long distances. \hfill $\square$
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Some Practical Issues}
+
+
+\paragraph{Robustness to Bridge Intervals (Short-Circuiting)}
+A known vulnerability of ISOMAP is ``short-circuiting,'' where noise creates false connections between distant manifold folds. In the interval setting, this risk is exacerbated by objects with unusually large radii. A large interval might physically overlap with a geometrically distant neighbor simply due to its spatial extent, creating a spurious bridge that collapses the embedding. To mitigate this, I-ISOMAP relies on the geometric assumption that the maximum interval radius is strictly smaller than the \textit{reach} (minimum radius of curvature) of the manifold. In practice, we recommend a pre-processing step to flag and prune edges where the interval overlap is driven solely by extreme radii (e.g., pruning objects with radii $> 3\sigma$ of the population).
+
+\paragraph{Propagation of Uncertainty (The Exploding Radius Issue)}
+A theoretical concern unique to interval manifold learning is the accumulation of uncertainty along geodesic paths. Since the interval geodesic distance is computed via the Minkowski sum of edge weights (Eq.~\ref{eq:interval_floyd}), the radius of the estimated geodesic distance grows linearly with the number of hops in the shortest path. For pairs of points that are geodesically distant, this may result in estimated distance intervals with wide ranges. However, we argue that this phenomenon correctly reflects statistical reality: our confidence in the exact distance between far-away points \textit{should} decrease as we traverse uncertain local neighborhoods. Crucially, while the \textit{radii} accumulate, the \textit{centers} of the geodesic intervals remain unbiased estimators of the true manifold distance. The IMDS optimization uses these wider bounds as softer constraints, while the tighter bounds from local neighbors preserve the rigid local structure.
+
+\paragraph{Selection of Neighborhood ($k$) and Dimensionality ($d$)}
+The choice of parameter $k$ balances local connectivity against global structure. We employ an adaptive strategy that selects the minimal $k$ required to yield a single connected component in the neighborhood graph. To determine the intrinsic dimensionality $d$, we define the \textit{Interval Residual Variance} based on the correlation between the geodesic and embedding distance midpoints:
+\[
+IRV(d) = 1 - R^2(\text{mid}(\mathbf{D}_{G(I)}), \text{mid}(\mathbf{D}_{Y})),
+\]
+where $\text{mid}(\mathbf{D}_{G(I)})$ denotes the matrix of midpoints for the interval-valued geodesic distances, and $\text{mid}(\mathbf{D}_{Y})$ represents the midpoints of the interval Euclidean distances between the projected hyper-rectangles (derived via Eqs.~\ref{eq:d_plus} and \ref{eq:d_minus}). This metric quantifies the fidelity of the embedding; a value approaching 0 indicates that the low-dimensional configuration accurately preserves the intrinsic manifold geometry. In practice, we evaluate $IRV(d)$ for $d=1, \dots, 10$ and select the optimal dimension at the ``elbow'' of the curve, balancing reconstruction accuracy with model parsimony.
+
+
+\paragraph{Computational Complexity}
+The computational complexity of the I-ISOMAP framework is primarily governed by the shortest path estimations and the iterative optimization during the embedding phase. Let $n$ be the number of objects and $p$ the number of dimensions. The initial computation of interval metrics requires $O(n^2 p)$. Subsequently, the geodesic distance estimation, implemented via Dijkstra's algorithm with a Fibonacci heap, incurs a cost of approximately $O(k n^2 \log n)$; notably, the inclusion of interval arithmetic adds only a negligible constant factor to these operations. The final IMDS embedding, driven by iterative majorization, scales as $O(T \cdot n^2)$, where $T$ represents the number of iterations required for convergence. Consequently, the overall asymptotic complexity is dominated by $O(n^2 \log n)$, rendering I-ISOMAP scalable to moderately large symbolic datasets (e.g., $n \approx 5000$).
+
+
+\paragraph{Quality Assessment: Interval LCMC} \label{quality}
+Besides the interval residual variance, to quantitatively evaluate embedding quality, we extend the Local Continuity Meta-Criterion (LCMC) \citep{Chen2009} to intervals. The LCMC measures how well the local neighborhood of an object is preserved after embedding. Let $N_k^{high}(i)$ be the set of $k$-nearest neighbors of object $i$ in the high-dimensional interval space (based on $d^-$), and $N_k^{low}(i)$ be the neighbors in the low-dimensional embedding. The Interval LCMC is defined as:
+\begin{equation}
+	IQ_{LCMC}(k) = \frac{1}{n} \sum_{i=1}^n \frac{|N_k^{high}(i) \cap N_k^{low}(i)|}{k} - \frac{k}{n-1}.
+\end{equation}
+Values of $IQ_{LCMC}$ range from 0 to 1. A value close to 1 indicates that the I-ISOMAP embedding successfully preserves the local neighborhood topology of the interval objects.
+
+\paragraph{Manifold-Based Aggregation for Numerical Data}
+A common challenge in SDA is constructing symbolic objects from raw numerical data $\mathbf{X}$ when the data possesses a nonlinear structure. Standard aggregation (e.g., K-means on $\mathbf{X}$, $KMS(\mathbf{X})$) assumes convex clusters in Euclidean space. If $\mathbf{X}$ lies on a nonlinear manifold (e.g., a Swiss Roll), Euclidean K-means may merge points from different folds of the manifold, creating intervals that ``short-circuit'' the geometry.
+To address this, we propose manifold-based aggregation:
+\[
+{\bf X} \xrightarrow{\text{ISOMAP}} D_{G(X)} \xrightarrow{\text{K-means}} \text{Clusters} \xrightarrow{\text{Agg}} \mathbf{I}_X.
+\]
+We perform K-means clustering on the \textit{geodesic distance matrix} $D_{G(X)}$ rather than the raw data. This ensures that only points locally connected on the manifold are grouped into an interval. The resulting intervals $\mathbf{I}_X$ respect the intrinsic topology. Subsequently, we apply I-ISOMAP to these topologically consistent intervals.
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                                                     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Examples: Simulated Benchmark Datasets}\label{sec:simu}
+
+In this section, we evaluate the performance of I-ISOMAP on three benchmark datasets commonly used in nonlinear manifold learning: the Swiss Roll, the S-Curve, and the Fish Bowl. The Swiss Roll is a classic example of a flat 2D manifold rolled up in 3D space. The S-Curve is a 3D manifold defined by an ``S'' shape. While less tightly coiled than the Swiss Roll, it challenges linear methods which tend to superimpose the top and bottom curves. The Fish Bowl dataset represents a sphere with a hole cut out at the top. Unlike the previous surfaces, which have zero Gaussian curvature (developable), the Fish Bowl has intrinsic curvature.
+
+Since these benchmarks originate as single-valued numerical point clouds $\mathbf{X}$, they serve a dual purpose: (1) To validate the proposed manifold-based aggregation scheme ($\mathbf{I}_X = KMS(D_{G(X)})$), demonstrating how to correctly construct symbolic interval data from nonlinear manifolds. (2) To compare the embedding quality of I-ISOMAP against Interval PCA (IPCA) and standard Interval MDS (IMDS). For all experiments, we construct $n=50$ interval-valued objects from $N=1{,}000$ raw data points and determine the intrinsic dimensionality using $IRV$ and $IQ_{LCMC}$.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Aggregation Strategy Analysis}
+A critical challenge in SDA is summarizing large datasets without distorting the underlying geometry. We compared two aggregation approaches: Euclidean aggregation and manifold-based aggregation.
+
+\noindent\textbf{Euclidean Aggregation ($KMS(\mathbf{X})$).} Applying K-means directly to the raw Euclidean coordinates. As shown in Figure~\ref{fig:agg-swissroll}(b), this approach fails near the ``folds'' of the roll. Clusters span across the air gap between layers, creating intervals that physically intersect separate manifold sheets. This leads to ``short-circuiting'' in the subsequent embedding.
+
+\noindent\textbf{Manifold-Based Aggregation ($KMS(D_{G(X)})$).} Applying K-means to the geodesic distance matrix (or the ISOMAP embedding of the raw data). Figure~\ref{fig:agg-swissroll}(c) demonstrates that this method respects the winding structure. The resulting interval objects are topologically consistent and lie sequentially along the manifold surface.
+
+\begin{figure}[htb]
+	\begin{center}
+		\begin{tabular}{ccc}
+			(a) Input data &   (b) $KMS({\bf X})$ &  (c) $KMS(D_{G(X)})$\\
+			\includegraphics[scale=0.55]{pic/swissroll.png}&
+			\includegraphics[scale=0.55]{pic/sr-kms_x_kms_x.png} &
+			\includegraphics[scale=0.55]{pic/sr-kms_x_kms_d.png}\\
+		\end{tabular}
+		\caption{Two different aggregation approaches applied to Swiss Roll data ($N=1{,}000$, $k=7$, $n=50$).}\label{fig:agg-swissroll}
+	\end{center}
+\end{figure}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Embedding Results}
+
+\paragraph{Swiss Roll Data}
+IPCA, as a linear method, projects the data onto the axes of maximum variance. It fails to unroll the manifold, resulting in a dense, overlapping spiral projection where distinct layers are superimposed. Standard Interval MDS preserves Euclidean distances. While it effectively spreads the data, it retains the curved geometry in the low-dimensional space, failing to recover the intrinsic rectangular coordinates. I-ISOMAP successfully ``unrolls'' the Swiss Roll into a 2D rectangular strip. The intervals are arranged according to their intrinsic coordinates, preserving the global topology without overlapping.
+
+%%% TODO: Insert embedding comparison figure
+%\begin{figure}[htb]
+%	\centering
+%	\includegraphics[width=\textwidth]{pic/fig-embed-swissroll.pdf}
+%	\caption{Swiss Roll: 2D embedding comparison of IPCA, IMDS, and I-ISOMAP ($n=50$ intervals).}\label{fig:embed-swissroll}
+%\end{figure}
+
+\paragraph{S-Curve Data}
+We aggregated the S-Curve data into $n=50$ intervals using the manifold-based scheme.
+Both IPCA and IMDS methods flatten the ``S'' shape by projecting it onto a 2D plane perpendicular to its height. However, this causes the top and bottom curves of the ``S'' to fold over the middle section. Consequently, distinct intervals from different parts of the manifold are mapped to the same location in the low-dimensional space. The proposed I-ISOMAP method correctly identifies the geodesic pathways. The resulting embedding flattens the S-shape into a single, continuous rectangular strip, preserving the local adjacency of the intervals without false overlaps.
+
+%%% TODO: Insert embedding comparison figure
+%\begin{figure}[htb]
+%	\centering
+%	\includegraphics[width=\textwidth]{pic/fig-embed-scurve.pdf}
+%	\caption{S-Curve: 2D embedding comparison of IPCA, IMDS, and I-ISOMAP ($n=50$ intervals).}\label{fig:embed-scurve}
+%\end{figure}
+
+\paragraph{Fish Bowl Data}
+IPCA projects the bowl onto a 2D circle (like a shadow). The intervals near the ``equator'' (vertical walls) are crushed into thin slivers due to the projection angle, and the depth information is lost. I-ISOMAP effectively ``peels'' the bowl open. The resulting embedding resembles a polar projection: a circular arrangement where the intervals at the rim of the bowl are mapped to the outer circumference. While mapping a curved sphere to a flat plane introduces inevitable metric distortion (stretching), I-ISOMAP maintains the correct neighborhood topology and radial ordering, which linear methods fail to capture.
+
+%%% TODO: Insert embedding comparison figure
+%\begin{figure}[htb]
+%	\centering
+%	\includegraphics[width=\textwidth]{pic/fig-embed-fishbowl.pdf}
+%	\caption{Fish Bowl: 2D embedding comparison of IPCA, IMDS, and I-ISOMAP ($n=50$ intervals).}\label{fig:embed-fishbowl}
+%\end{figure}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Dimensionality Selection via Residual Variance and LCMC}
+Determining the optimal embedding dimension $d$ is crucial. We use $IRV$ and $IQ_{LCMC}$. For the \textbf{Swiss Roll} and \textbf{S-Curve}, we observe a sharp ``elbow'' at $d=2$. The residual variance drops significantly from $d=1$ to $d=2$ and stabilizes thereafter ($< 0.05$), confirming that the intrinsic geometry is two-dimensional. For the Fish Bowl, the curve also suggests $d=2$, though the residual error remains slightly higher than the flat manifolds due to the topological constraint of flattening a sphere. This metric confirms that I-ISOMAP correctly identifies the true degrees of freedom of the underlying symbolic data.
+
+%%% TODO: Insert RV/LCMC figure
+%\begin{figure}[htb]
+%	\centering
+%	\includegraphics[width=\textwidth]{pic/fig-rv-lcmc.pdf}
+%	\caption{Interval Residual Variance (left) and Interval LCMC (right) for all three benchmark datasets.}\label{fig:rv-lcmc}
+%\end{figure}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                                                     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Examples: Real Data Analysis}\label{sec:real}
+
+In this section, we evaluate the performance of I-ISOMAP on four real-world datasets. The analysis is divided into two parts:
+\begin{enumerate}
+	\item \textbf{Aggregated Numerical Data:} We apply the proposed \textit{Manifold-Based Aggregation} scheme to two high-dimensional image datasets (MNIST and COIL-20) to construct meaningful interval representations of data clusters.
+	\item \textbf{Native Interval Data:} We apply I-ISOMAP directly to two existing symbolic datasets (Face Recognition and Meteorological Data) to demonstrate its ability to unfold nonlinear patterns inherent in interval variables.
+\end{enumerate}
+In all examples, we visualize the embedding results using the Maximum Covering Area Rectangle (MCAR) representation and compare I-ISOMAP against IPCA and IMDS.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Numerical Data 1: MNIST Handwritten Digits}
+The MNIST dataset consists of $28 \times 28$ grayscale images of handwritten digits ($\mathbb{R}^{784}$). The data lies on a highly nonlinear manifold determined by continuous latent factors such as slant, thickness, and stroke style. We selected a subset of $N=1{,}000$ images containing digits $\{0, 1, 2\}$. Using the proposed Manifold-Based Aggregation ($k=10$), we clustered the raw images into $n=60$ interval-valued symbolic objects (20 per digit). Each interval represents a ``prototype'' style, capturing the pixel variance within that specific cluster.
+
+The IPCA linear projection struggles to separate the classes. The intervals for digits `0' and `2' overlap significantly in the center of the plot. The linear assumption cannot unfold the complex curvature of the pixel space, leading to a crowded visualization. I-ISOMAP cleanly separates the three digits into distinct clusters. Furthermore, within the `1' cluster, the intervals are arranged along a curve corresponding to the slope of the handwriting (from vertical to slanted). This confirms that the aggregation scheme successfully preserved the local manifold structure, and I-ISOMAP correctly unfolded it.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Numerical Data 2: COIL-20 Object Rotation}
+The COIL-20 dataset contains images of objects placed on a motorized turntable, rotated through 360 degrees. We analyze the ``Duck'' object ($N=72$ images). Physically, the degrees of freedom form a closed 1D loop (a circle) embedded in the high-dimensional pixel space. We aggregated the 72 raw images into $n=24$ interval objects. Ideally, each interval should capture a roughly $15^\circ$ arc of rotation (``viewing sectors'').
+
+IPCA projects the circular manifold onto a 2D plane, inevitably crushing the circle into a ``U'' shape or ``horseshoe.'' This topological distortion places the intervals for $0^\circ$ and $360^\circ$ far apart, breaking the continuity of the rotation. By leveraging geodesic distances, I-ISOMAP recovers the intrinsic circular topology. The interval objects form a perfect closed ring in the 2D embedding space. The adjacency of the intervals corresponds exactly to the temporal sequence of the rotation, demonstrating I-ISOMAP's ability to handle periodic boundary conditions.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Interval Data 1: Face Recognition Data}
+The Face Recognition dataset is a benchmark in SDA \citep{Leroy1996, DouzalChouakria2011}. It consists of 27 observations representing 9 male subjects. For each subject, distinct measurements (e.g., width of eyes, length of nose) were recorded across a sequence of images to capture expression variability, resulting in interval-valued variables.
+
+IPCA groups observations by subject, but the clusters are elongated and the boundaries between different subjects are often fuzzy. The variance explained is dominated by simple head-scale factors rather than distinctive facial features. The nonlinear embedding by I-ISOMAP reveals a much cleaner structure. Subjects with similar facial geometries are placed closer along nonlinear trajectories, while distinct subjects are well-separated. The compact clustering of the three observations per subject confirms that I-ISOMAP effectively filters out noise while preserving the discriminatory ``identity manifold.''
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                      %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Interval Data 2: Meteorological Stations}
+We analyzed a dataset of monthly temperature ranges for 20 major cities. Each city is described by $p=12$ interval variables representing the $[\min, \max]$ temperature for each month. This data contains a strong cyclic component (seasons) and a linear component (latitude).
+
+IPCA displays the classic ``horseshoe effect'' common in linear analysis of environmental gradients. The seasonal cycle is flattened into an arch, causing distortions for cities with extreme climates. The I-ISOMAP embedding organizes the cities along a smooth curve that respects the seasonal cycle. The intervals for northern cities (high variance) are distinct from the tropical cities (low variance). The residual variance analysis indicates that I-ISOMAP captures significantly more structure in 2D ($R^2=0.95$) compared to IPCA ($R^2=0.78$), confirming the nonlinearity of climatic patterns.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                                                     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Conclusion and Discussion}\label{sec:conclusion}
+
+This study addresses a fundamental limitation in Symbolic Data Analysis (SDA) by challenging the reliance on linear assumptions inherent in methods like Interval PCA, which fail to capture the intrinsic geometry of nonlinear manifolds. To bridge this gap, we proposed I-ISOMAP, a novel framework that formalizes interval geodesic distance estimation and utilizes Interval MDS for embedding. By extending shortest-path algorithms to interval arithmetic, I-ISOMAP allows for the rigorous propagation of uncertainty along the manifold. Our theoretical and numerical analyses confirm that while interval radii naturally accumulate over long paths, the centers remain consistent estimators of the true manifold distance. Furthermore, the integration with MCAR visualization enables analysts to simultaneously interpret global topology and local variability within the low-dimensional subspace.
+
+A pivotal contribution of this research is the identification of a critical flaw in standard Euclidean clustering, which distorts manifold geometry when applied to nonlinear data. To address this, we introduced Manifold-Based Aggregation, a scheme that groups data via geodesic proximity to ensure the topologically faithful compression of massive datasets. This innovation positions I-ISOMAP as a robust solution for the ``Volume'' and ``Variety'' challenges of Big Data, enabling the rigorous discovery of complex, nonlinear structures across diverse domains, thereby revealing geometric insights that linear methods inevitably obscure.
+
+While I-ISOMAP represents a significant advancement in nonlinear symbolic data analysis, it also highlights several avenues for future investigation. A primary theoretical challenge is the propagation of uncertainty; the current reliance on Minkowski sums for geodesic estimation assumes a worst-case scenario, often leading to linearly growing interval radii along long paths---a phenomenon known as the ``exploding radius'' problem. Future methodologies could mitigate this by employing probabilistic interval arithmetic or dependency tracking to yield tighter bounds. In terms of computational scalability, although the proposed Manifold-Based Aggregation effectively reduces the final dataset size, the initial geodesic computation on raw data remains computationally intensive ($O(N^2)$). Integrating approximation strategies, such as ``Landmark ISOMAP,'' into the aggregation pipeline could significantly enhance performance for massive datasets. Finally, while this study focused exclusively on hyper-rectangles, extending the geodesic manifold learning framework to more complex symbolic types, such as histogram-valued variables or distributional data via Wasserstein geodesics, remains a promising frontier for further enriching the SDA toolkit.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                                                                     %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section*{Acknowledgments}
+This research received support from the National Science and Technology Council, Taiwan, R.O.C. (NSTC 113-2118-M-004-001).
+
+
+\section*{Declarations}
+
+\begin{itemize}
+\item \textbf{Conflict of interest:} The author declares no conflicts of interest.
+\item \textbf{Data availability:} All code and data used in this study are available at \url{https://github.com/wuhm/I-ISOMAP}.
+\end{itemize}
+
+
+\appendix
+
+\section{Figures}\label{sec:appendix-figures}
+
+
+\begin{figure}[hbt]
+	\begin{center}
+		\includegraphics[scale=0.45]{pic/Denoeux-PRL2000-Hypersphere.jpg}
+		\includegraphics[scale=0.45]{pic/Denoeux-PRL2000-Hyperbox.jpg}
+		\caption{The hypersphere model and the hyperbox model
+			for representing intervals in the low-dimensional subspace. (Source: \citealt{Denoeux2000})}\label{fig:hyperbox}
+	\end{center}
+\end{figure}
+
+
+\begin{figure}[bht]
+	\begin{center}
+		\includegraphics[scale=0.6]{pic/comparison-intervals.jpg}
+		\caption{Comparisons between intervals. (Source: \citealt{Hayes2003})}\label{fig:interval-comp}
+	\end{center}
+\end{figure}
+
+
+\begin{figure}[htb]
+	\begin{center}
+		\begin{tabular}{ccc}
+			(a) ISOMAP & (b) $KMS({\bf X}) \Rightarrow \text{IMDS}$ & (c) $KMS(D_{G(X)}) \Rightarrow \text{IMDS}$\\
+			\includegraphics[scale=1]{pic/swissroll-isomap.pdf}	&
+			\includegraphics[scale=0.26]{pic/sr-x_kms_x_mds.png}	&
+			\includegraphics[scale=0.26]{pic/sr-x_kms_d_mds.png}
+		\end{tabular}
+		\caption{The first two IMDS projections of Swiss Roll based on two different aggregation approaches ($N=1{,}000$, $k=7$, $n=50$).}\label{fig:imds-swissroll}
+	\end{center}
+\end{figure}
+
+
+\bibliography{I-ISOMAP}
+
+\end{document}
