@@ -306,33 +306,30 @@ A critical challenge in SDA is summarizing large datasets without distorting the
 \paragraph{Swiss Roll Data}
 IPCA, as a linear method, projects the data onto the axes of maximum variance. It fails to unroll the manifold, resulting in a dense, overlapping spiral projection where distinct layers are superimposed. Standard Interval MDS preserves Euclidean distances. While it effectively spreads the data, it retains the curved geometry in the low-dimensional space, failing to recover the intrinsic rectangular coordinates. I-ISOMAP successfully ``unrolls'' the Swiss Roll into a 2D rectangular strip. The intervals are arranged according to their intrinsic coordinates, preserving the global topology without overlapping.
 
-%%% TODO: Insert embedding comparison figure
-%\begin{figure}[htb]
-%	\centering
-%	\includegraphics[width=\textwidth]{pic/fig-embed-swissroll.pdf}
-%	\caption{Swiss Roll: 2D embedding comparison of IPCA, IMDS, and I-ISOMAP ($n=50$ intervals).}\label{fig:embed-swissroll}
-%\end{figure}
+\begin{figure}[htb]
+	\centering
+	\includegraphics[width=\textwidth]{pic/fig-embed-swissroll.pdf}
+	\caption{Swiss Roll: 2D embedding comparison of IPCA, IMDS, and I-ISOMAP ($n=50$ intervals from manifold-based aggregation).}\label{fig:embed-swissroll}
+\end{figure}
 
 \paragraph{S-Curve Data}
 We aggregated the S-Curve data into $n=50$ intervals using the manifold-based scheme.
 Both IPCA and IMDS methods flatten the ``S'' shape by projecting it onto a 2D plane perpendicular to its height. However, this causes the top and bottom curves of the ``S'' to fold over the middle section. Consequently, distinct intervals from different parts of the manifold are mapped to the same location in the low-dimensional space. The proposed I-ISOMAP method correctly identifies the geodesic pathways. The resulting embedding flattens the S-shape into a single, continuous rectangular strip, preserving the local adjacency of the intervals without false overlaps.
 
-%%% TODO: Insert embedding comparison figure
-%\begin{figure}[htb]
-%	\centering
-%	\includegraphics[width=\textwidth]{pic/fig-embed-scurve.pdf}
-%	\caption{S-Curve: 2D embedding comparison of IPCA, IMDS, and I-ISOMAP ($n=50$ intervals).}\label{fig:embed-scurve}
-%\end{figure}
+\begin{figure}[htb]
+	\centering
+	\includegraphics[width=\textwidth]{pic/fig-embed-scurve.pdf}
+	\caption{S-Curve: 2D embedding comparison of IPCA, IMDS, and I-ISOMAP ($n=50$ intervals from manifold-based aggregation).}\label{fig:embed-scurve}
+\end{figure}
 
 \paragraph{Fish Bowl Data}
 IPCA projects the bowl onto a 2D circle (like a shadow). The intervals near the ``equator'' (vertical walls) are crushed into thin slivers due to the projection angle, and the depth information is lost. I-ISOMAP effectively ``peels'' the bowl open. The resulting embedding resembles a polar projection: a circular arrangement where the intervals at the rim of the bowl are mapped to the outer circumference. While mapping a curved sphere to a flat plane introduces inevitable metric distortion (stretching), I-ISOMAP maintains the correct neighborhood topology and radial ordering, which linear methods fail to capture.
 
-%%% TODO: Insert embedding comparison figure
-%\begin{figure}[htb]
-%	\centering
-%	\includegraphics[width=\textwidth]{pic/fig-embed-fishbowl.pdf}
-%	\caption{Fish Bowl: 2D embedding comparison of IPCA, IMDS, and I-ISOMAP ($n=50$ intervals).}\label{fig:embed-fishbowl}
-%\end{figure}
+\begin{figure}[htb]
+	\centering
+	\includegraphics[width=\textwidth]{pic/fig-embed-fishbowl.pdf}
+	\caption{Fish Bowl: 2D embedding comparison of IPCA, IMDS, and I-ISOMAP ($n=50$ intervals from manifold-based aggregation).}\label{fig:embed-fishbowl}
+\end{figure}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -341,12 +338,11 @@ IPCA projects the bowl onto a 2D circle (like a shadow). The intervals near the 
 \subsection{Dimensionality Selection via Residual Variance and LCMC}
 Determining the optimal embedding dimension $d$ is crucial. We use $IRV$ and $IQ_{LCMC}$. For the \textbf{Swiss Roll} and \textbf{S-Curve}, we observe a sharp ``elbow'' at $d=2$. The residual variance drops significantly from $d=1$ to $d=2$ and stabilizes thereafter ($< 0.05$), confirming that the intrinsic geometry is two-dimensional. For the Fish Bowl, the curve also suggests $d=2$, though the residual error remains slightly higher than the flat manifolds due to the topological constraint of flattening a sphere. This metric confirms that I-ISOMAP correctly identifies the true degrees of freedom of the underlying symbolic data.
 
-%%% TODO: Insert RV/LCMC figure
-%\begin{figure}[htb]
-%	\centering
-%	\includegraphics[width=\textwidth]{pic/fig-rv-lcmc.pdf}
-%	\caption{Interval Residual Variance (left) and Interval LCMC (right) for all three benchmark datasets.}\label{fig:rv-lcmc}
-%\end{figure}
+\begin{figure}[htb]
+	\centering
+	\includegraphics[width=\textwidth]{pic/fig-rv-lcmc.pdf}
+	\caption{Interval Residual Variance (left) and Interval LCMC (right) for all three benchmark datasets.}\label{fig:rv-lcmc}
+\end{figure}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

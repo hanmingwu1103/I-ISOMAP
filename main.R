@@ -13,8 +13,12 @@ require(ggplot2)
 require(gridExtra)
 require(RColorBrewer)
 require(symbolicDA)
-require(smds)
-has_smds <- T
+has_smds <- requireNamespace("smds", quietly = TRUE)
+if (has_smds) {
+  require(smds)
+} else {
+  cat("Note: smds package not available, using fallback I-Stress optimizer\n")
+}
 set.seed(12345)
 
 # ------------------------------------------------------------------------------
